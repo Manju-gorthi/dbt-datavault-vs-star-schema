@@ -1,0 +1,141 @@
+version: 2
+
+models:
+  # ---------------- hubs ----------------
+  - name: hub_customer
+    columns:
+      - name: customer_hk
+        tests: [unique, not_null]
+      - name: customer_id
+        tests: [unique, not_null]
+  - name: hub_product
+    columns:
+      - name: product_hk
+        tests: [unique, not_null]
+      - name: product_id
+        tests: [unique, not_null]
+  - name: hub_order
+    columns:
+      - name: order_hk
+        tests: [unique, not_null]
+      - name: order_id
+        tests: [unique, not_null]
+
+  # ---------------- links ----------------
+  - name: link_order_customer
+    columns:
+      - name: link_order_customer_hk
+        tests: [unique, not_null]
+      - name: order_hk
+        tests:
+          - relationships:
+              arguments: {to: ref('hub_order'), field: order_hk}
+      - name: customer_hk
+        tests:
+          - relationships:
+              arguments: {to: ref('hub_customer'), field: customer_hk}
+  - name: link_order_line
+    columns:
+      - name: link_order_line_hk
+        tests: [unique, not_null]
+      - name: order_hk
+        tests:
+          - relationships:
+              arguments: {to: ref('hub_order'), field: order_hk}
+      - name: product_hk
+        tests:
+          - relationships:
+              arguments: {to: ref('hub_product'), field: product_hk}
+
+  # ---------------- satellites ----------------
+  - name: sat_customer
+    tests:
+      - unique_combination:
+          arguments: {columns: [customer_hk, load_date]}
+      - no_consecutive_duplicate_hashdiff:
+          arguments: {key_column: customer_hk, hashdiff_column: customer_hashdiff, order_column: load_date}
+    columns:
+      - name: customer_hk
+        tests:
+          - relationships:
+              arguments: {to: ref('hub_customer'), field: customer_hk}
+  - name: sat_product
+    tests:
+      - unique_combination:
+          arguments: {columns: [product_hk, load_date]}
+      - no_consecutive_duplicate_hashdiff:
+          arguments: {key_column: product_hk, hashdiff_column: product_hashdiff, order_column: load_date}
+    columns:
+      - name: product_hk
+        tests:
+          - relationships:
+              arguments: {to: ref('hub_product'), field: product_hk}
+  - name: sat_order
+    tests:
+      - unique_combination:
+          arguments: {columns: [order_hk, load_date]}
+      - no_consecutive_duplicate_hashdiff:
+          arguments: {key_column: order_hk, hashdiff_column: order_hashdiff, order_column: load_date}
+    columns:
+      - name: status
+        tests:
+          - accepted_values:
+              arguments: {values: [placed, shipped, delivered, cancelled]}
+  - name: sat_order_line
+    tests:
+      - unique_combination:
+          arguments: {columns: [link_order_line_hk, load_date]}
+    columns:
+      - name: link_order_line_hk
+        tests:
+          - relationships:
+              arguments: {to: ref('link_order_line'), field: link_order_line_hk}
+
+  # ---------------- star schema ----------------
+  - name: dim_customer
+    tests:
+      - scd2_contiguous:
+          arguments: {key_column: customer_hk, from_column: effective_from, to_column: effective_to}
+      - one_current_row_per_key:
+          arguments: {key_column: customer_hk, flag_column: is_current}
+    columns:
+      - name: customer_sk
+        tests: [unique, not_null]
+  - name: dim_product
+    tests:
+      - scd2_contiguous:
+          arguments: {key_column: product_hk, from_column: effective_from, to_column: effective_to}
+      - one_current_row_per_key:
+          arguments: {key_column: product_hk, flag_column: is_current}
+    columns:
+      - name: product_sk
+        tests: [unique, not_null]
+  - name: dim_date
+    columns:
+      - name: date_key
+        tests: [unique, not_null]
+  - name: fact_order_line
+    columns:
+      - name: order_line_key
+        tests: [unique, not_null]
+      - name: customer_sk
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_sk}
+      - name: product_sk
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_product'), field: product_sk}
+      - name: order_status
+        tests:
+          - accepted_values:
+              arguments: {values: [placed, shipped, delivered, cancelled]}
+  - name: pit_customer
+    tests:
+      - unique_combination:
+          arguments: {columns: [customer_hk, snapshot_date]}
+    columns:
+      - name: sat_customer_load_date
+        tests: [not_null]

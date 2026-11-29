@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+data/raw/day_*/
+data/raw/ground_truth.json
+data/warehouse/*.duckdb
+data/warehouse/dbt_target/
+data/warehouse/dbt_logs/
+dbt_project/.user.yml

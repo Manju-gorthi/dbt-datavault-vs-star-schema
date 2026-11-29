@@ -1,0 +1,24 @@
+name: retail_dwh
+version: "1.0.0"
+config-version: 2
+profile: retail_dwh
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+analysis-paths: ["../analyses"]
+
+vars:
+  raw_dir: "data/raw"        # folder with day_1/, day_2/, ... (relative to the directory dbt is started from)
+  load_day: 1                # which daily extract this run loads
+  base_date: "2025-01-01"    # business date of load day 1
+
+models:
+  retail_dwh:
+    staging:
+      +materialized: view
+    vault:
+      +materialized: incremental
+      +incremental_strategy: append
+    marts:
+      +materialized: table
